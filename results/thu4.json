@@ -1,0 +1,82 @@
+{
+  "name": "thu4",
+  "protocol": 2,
+  "seed": 0,
+  "config": {
+    "note": "Them Mosaic augmentation de kiem tra kha nang cai thien AP50 tren anh that.",
+    "real": 1,
+    "synth": {
+      "count": 100
+    },
+    "augment": {
+      "fliplr": 0.5,
+      "mosaic": 1
+    },
+    "offline": {},
+    "iterations": 400,
+    "imgsz": 480,
+    "freeze": 10
+  },
+  "train_images": {
+    "real": 30,
+    "synth": 100,
+    "augmented": 0
+  },
+  "device": "0",
+  "train_seconds": 79,
+  "labels": "f7523353fe73",
+  "metrics": {
+    "test_real": {
+      "person": {
+        "support": 32,
+        "tp": 13,
+        "fp": 6,
+        "ap50": 63.2,
+        "recall": 40.6,
+        "precision": 68.4
+      },
+      "car": {
+        "support": 111,
+        "tp": 63,
+        "fp": 20,
+        "ap50": 67.5,
+        "recall": 56.8,
+        "precision": 75.9
+      },
+      "all": {
+        "support": 143,
+        "tp": 76,
+        "fp": 26,
+        "ap50": 65.3,
+        "recall": 53.1,
+        "precision": 74.5
+      }
+    },
+    "test_synth": {
+      "person": {
+        "support": 26,
+        "tp": 26,
+        "fp": 0,
+        "ap50": 100.0,
+        "recall": 100.0,
+        "precision": 100.0
+      },
+      "car": {
+        "support": 22,
+        "tp": 22,
+        "fp": 0,
+        "ap50": 100.0,
+        "recall": 100.0,
+        "precision": 100.0
+      },
+      "all": {
+        "support": 48,
+        "tp": 48,
+        "fp": 0,
+        "ap50": 100.0,
+        "recall": 100.0,
+        "precision": 100.0
+      }
+    }
+  }
+}
