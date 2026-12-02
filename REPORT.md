@@ -1,45 +1,75 @@
-# Báo cáo Day 18
+# BÁO CÁO DAY 18 – DOMAIN GAP & AUGMENTATION
 
-Mã số: 2A202603147  
-Link fork GitHub: https://github.com/ngtronghung004-droid/K5-L2-DAY18-NguyenTrongHung-2A202603147-DomainGapAugmentation  
-Nơi train và thiết bị (CPU/GPU): Google Colab – NVIDIA Tesla T4, 15GB VRAM (GPU).
+**Mã số:** 2A202603147  
+**Link fork GitHub:** https://github.com/ngtronghung004-droid/K5-L2-DAY18-NguyenTrongHung-2A202603147-DomainGapAugmentation  
+**Nơi huấn luyện:** Google Colab – NVIDIA Tesla T4, 15GB VRAM (GPU).
 
-## 1. Dữ liệu và rà nhãn
+## 1. Dữ liệu và rà soát nhãn
 
-Tôi đã rà soát 30 ảnh trong tập real_train và 24 ảnh trong tập test_real bằng công cụ offline. Với train, kết quả đối chiếu ghi nhận 177 box giữ nguyên, 0 box chỉnh sửa, 4 box thêm mới và 0 box xóa. Với test, có 142 box giữ nguyên, 1 box chỉnh sửa, 0 box thêm và 0 box xóa. Sau rà soát, train có 166 car và 15 person; test có 111 car và 32 person. Ví dụ ảnh đã mở kiểm tra gồm r063.jpg trong real_train và r014.jpg trong test_real. Lỗi đáng chú ý là nhãn ban đầu còn thiếu một số box nhìn thấy trên ảnh rà soát. Trường hợp khó quyết định là vật thể nhỏ, ở xa hoặc bị che khuất, vì ranh giới box và việc xác định lớp không phải lúc nào cũng rõ ràng.
+Trước khi tiến hành huấn luyện, tôi sử dụng công cụ offline để kiểm tra lại dữ liệu và đối chiếu nhãn với hình ảnh thực tế. Phạm vi rà soát gồm 30 ảnh thuộc tập `real_train` và 24 ảnh thuộc tập `test_real`.
 
-## 2. Baseline và domain gap
+Kết quả cho thấy, ở tập train có 177 bounding box được giữ nguyên, không có box cần chỉnh sửa hoặc xóa và có 4 box được bổ sung. Ở tập test, có 142 box được giữ nguyên, 1 box được chỉnh sửa, không có box thêm mới hoặc bị xóa. Sau khi rà soát, tập train có 166 đối tượng car và 15 đối tượng person; tập test có 111 car và 32 person.
 
-Domain gap (điểm AP50): 62.0
+Một số ảnh được mở để kiểm tra trực tiếp gồm `r063.jpg` trong `real_train` và `r014.jpg` trong `test_real`. Qua quá trình này, tôi nhận thấy vấn đề đáng chú ý nhất là một số đối tượng xuất hiện trên ảnh nhưng chưa được gán bounding box. Những trường hợp khó xử lý thường là vật thể có kích thước nhỏ, nằm xa camera hoặc bị che khuất một phần. Với các trường hợp này, việc xác định chính xác vị trí và phạm vi bounding box cần được cân nhắc kỹ để tránh tạo ra nhãn thiếu chính xác.
 
-| Baseline | AP50 thật | AP50 car (ảnh thật) | AP50 person (ảnh thật) | AP50 synth |
+## 2. Baseline và đánh giá Domain Gap
+
+**Domain gap (AP50): 62.0 điểm.**
+
+| Baseline | AP50 trên ảnh thật | AP50 car | AP50 person | AP50 trên ảnh synthetic |
 |---|---:|---:|---:|---:|
-| real_only | 51.3 | 59.9 | 42.7 | 83.5 |
-| synth_only | 33.5 | 37.3 | 29.6 | 95.5 |
+| `real_only` | 51.3 | 59.9 | 42.7 | 83.5 |
+| `synth_only` | 33.5 | 37.3 | 29.6 | 95.5 |
 
-Baseline synth_only đạt AP50 95.5 trên ảnh mô phỏng nhưng chỉ đạt 33.5 trên ảnh thật, tạo ra domain gap 62.0 điểm. Điều này cho thấy mô hình học tốt trên miền synthetic nhưng khả năng tổng quát hóa sang ảnh đường thật còn hạn chế. Khi quan sát results/synth_only_misses.jpg, có thể thấy các trường hợp khó như xe nhỏ, ở xa, bị che khuất hoặc nằm trong vùng tối. Một khác biệt đáng chú ý là ảnh mô phỏng thường có điều kiện hình ảnh và bối cảnh được kiểm soát hơn, trong khi ảnh thật có nhiều biến thiên về ánh sáng, độ rõ và che khuất.
+Kết quả baseline thể hiện sự khác biệt đáng kể giữa khả năng nhận diện trên dữ liệu mô phỏng và dữ liệu thực tế. Mô hình `synth_only` đạt AP50 95.5 trên ảnh synthetic nhưng chỉ đạt 33.5 trên ảnh thật. Chênh lệch giữa hai miền dữ liệu là 62.0 điểm AP50, cho thấy mô hình chưa chuyển giao tốt những đặc trưng đã học từ ảnh mô phỏng sang môi trường giao thông thực tế.
 
-## 3. Quá trình thử nghiệm
+Trong khi đó, mô hình `real_only` đạt AP50 51.3 trên ảnh thật, cao hơn 17.8 điểm so với `synth_only`. Điều này cho thấy dữ liệu thật có vai trò quan trọng trong việc giúp mô hình thích nghi với miền dữ liệu cần triển khai.
 
-Tôi thực hiện bốn thử nghiệm mới, giữ cố định 30 ảnh real, 400 iterations, imgsz 480 và freeze 10 để so sánh ảnh hưởng của số lượng synthetic và augmentation. Tôi không đặt bộ lọc night, rain, fog, min_car, min_person hoặc exclude; các lượt trộn sử dụng số lượng synthetic được chỉ định trong từng cấu hình, lấy từ tập 448 ảnh ban đầu.
+Khi kiểm tra hình ảnh dự đoán và các trường hợp bỏ sót trong `results/synth_only_misses.jpg`, có thể nhận thấy những tình huống khó như xe nhỏ, xe ở xa, đối tượng bị che khuất hoặc xuất hiện trong vùng thiếu sáng. Đây là những trường hợp cần được chú ý khi đánh giá khả năng tổng quát hóa. Nhìn chung, dữ liệu synthetic có thể giúp mô hình học được nhiều mẫu đối tượng, nhưng nếu chỉ sử dụng dữ liệu mô phỏng thì chưa đủ để bảo đảm hiệu quả trên ảnh thực tế.
 
-Ở thu1, giả thuyết là bổ sung 200 ảnh synthetic sẽ giúp mô hình học thêm biến thiên mà vẫn giữ dữ liệu thật làm nền. Cấu hình dùng 30 ảnh real và 200 ảnh synthetic, không augmentation, đạt AP50 thật 66.9. Kết quả tốt hơn real_only 15.6 điểm nên tôi giữ đây làm cấu hình tham chiếu tốt nhất.
+## 3. Quá trình thử nghiệm và điều chỉnh
 
-Ở thu2, tôi giảm số ảnh synthetic từ 200 xuống 100 để kiểm tra liệu ít ảnh mô phỏng hơn có giữ được hiệu quả hay không. AP50 thật đạt 61.0, thấp hơn thu1 5.9 điểm, nên số lượng 100 ảnh chưa cho kết quả tốt bằng 200 ảnh trong thiết lập này.
+Sau khi đánh giá hai baseline, tôi tiến hành bốn thử nghiệm bổ sung nhằm tìm hiểu ảnh hưởng của tỷ lệ dữ liệu synthetic và các phương pháp augmentation. Để kết quả có thể so sánh, các thử nghiệm sử dụng chung 30 ảnh real, 400 iterations, kích thước ảnh `imgsz=480` và `freeze=10`. Dữ liệu synthetic được lấy từ tập ban đầu gồm 448 ảnh. Tôi không bật các bộ lọc `night`, `rain`, `fog`, `min_car`, `min_person` hoặc `exclude`.
 
-Ở thu3, tôi giữ 100 ảnh synthetic và thêm horizontal flip với fliplr 0.5. Giả thuyết là lật ngang giúp mô hình bớt phụ thuộc vào hướng xuất hiện của vật thể. AP50 thật đạt 61.2, tăng 0.2 điểm so với thu2; recall tăng từ 53.8 lên 55.9. Tôi ghi nhận cải thiện nhỏ nhưng chưa đủ để vượt thu1.
+**Thử nghiệm thu1 – Kết hợp 200 ảnh synthetic**
 
-Ở thu4, tôi giữ cấu hình thu3 và thêm Mosaic với mosaic 1 để kiểm tra augmentation nâng cao. AP50 thật đạt 65.3, tăng 4.1 điểm so với thu3; AP50 person tăng từ 57.2 lên 63.2. Recall giảm từ 55.9 xuống 53.1, vì vậy Mosaic cải thiện AP50 nhưng không cải thiện mọi chỉ số. Tôi kiểm tra results/thu4_batch.jpg và results/thu4_misses.jpg để quan sát ảnh biến đổi, box và các trường hợp mô hình còn bỏ sót. Mosaic được tự động tắt ở giai đoạn cuối theo thiết lập close_mosaic của lab.
+Ở thử nghiệm đầu tiên, tôi kết hợp 30 ảnh real với 200 ảnh synthetic và không bổ sung augmentation. Mục đích là đánh giá hiệu quả của việc tăng dữ liệu mô phỏng trong khi vẫn giữ dữ liệu thật làm nền tảng huấn luyện.
 
-## 4. Kết quả và kết luận
+Kết quả đạt AP50 66.9 trên ảnh thật, cao hơn baseline `real_only` 15.6 điểm. Đây là kết quả tốt nhất trong các cấu hình đã thử nghiệm, cho thấy việc kết hợp dữ liệu từ hai miền có thể cải thiện đáng kể hiệu quả nhận diện trong thiết lập này.
 
-| Thử nghiệm | Thật+Synth+Aug | Bước | imgsz | freeze | AP50 thật | car | person | Recall | Precision | AP50 synth |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| real_only | 30+0+0 | 400 | 480 | 10 | 51.3 | 59.9 | 42.7 | 54.5 | 74.3 | 83.5 |
-| synth_only | 0+448+0 | 400 | 480 | 10 | 33.5 | 37.3 | 29.6 | 24.5 | 83.3 | 95.5 |
-| thu1 | 30+200+0 | 400 | 480 | 10 | 66.9 | 70.1 | 63.8 | 55.2 | 77.5 | 100.0 |
-| thu4 | 30+100+0 | 400 | 480 | 10 | 65.3 | 67.5 | 63.2 | 53.1 | 74.5 | 100.0 |
-| thu3 | 30+100+0 | 400 | 480 | 10 | 61.2 | 65.3 | 57.2 | 55.9 | 76.9 | 99.8 |
-| thu2 | 30+100+0 | 400 | 480 | 10 | 61.0 | 65.6 | 56.4 | 53.8 | 73.3 | 100.0 |
+**Thử nghiệm thu2 – Giảm số lượng synthetic xuống 100 ảnh**
 
-Tôi chọn thu1 làm cấu hình tốt nhất trong các thử nghiệm đã chạy vì đạt AP50 trên ảnh thật 66.9, cao hơn real_only 15.6 điểm. Kết quả cho thấy việc kết hợp dữ liệu thật với 200 ảnh mô phỏng có hiệu quả rõ rệt trong thiết lập này. Tuy nhiên, việc đánh giá và chọn cấu hình vẫn có giới hạn vì tập test_real chỉ gồm 24 ảnh, nên kết quả có thể chưa đại diện đầy đủ cho các điều kiện giao thông và ánh sáng ngoài thực tế. Cần kiểm tra thêm trên tập ảnh thật độc lập lớn hơn trước khi kết luận mô hình có khả năng tổng quát hóa tốt.
+Tiếp theo, tôi giảm số ảnh synthetic từ 200 xuống 100, giữ nguyên các thông số huấn luyện còn lại. Mục tiêu là kiểm tra liệu có thể giảm lượng dữ liệu mô phỏng mà vẫn duy trì hiệu quả của mô hình hay không.
+
+Kết quả AP50 trên ảnh thật đạt 61.0, thấp hơn thu1 5.9 điểm. Như vậy, trong các cấu hình đang xét, việc sử dụng 200 ảnh synthetic cho kết quả tốt hơn so với 100 ảnh khi không bổ sung augmentation.
+
+**Thử nghiệm thu3 – Bổ sung Horizontal Flip**
+
+Ở thu3, tôi giữ 30 ảnh real và 100 ảnh synthetic, đồng thời bổ sung phép lật ngang với `fliplr=0.5`. Mục đích là kiểm tra khả năng cải thiện tính đa dạng của dữ liệu huấn luyện thông qua thay đổi hướng xuất hiện của đối tượng.
+
+AP50 trên ảnh thật đạt 61.2, tăng nhẹ 0.2 điểm so với thu2. Recall tăng từ 53.8 lên 55.9. Kết quả cho thấy Horizontal Flip có cải thiện một số chỉ số, đặc biệt là Recall, nhưng mức tăng AP50 còn hạn chế và chưa vượt được thu1.
+
+**Thử nghiệm thu4 – Kết hợp Horizontal Flip và Mosaic**
+
+Ở thử nghiệm cuối, tôi tiếp tục sử dụng 100 ảnh synthetic, giữ Horizontal Flip và bổ sung Mosaic với `mosaic=1`. Mục tiêu là đánh giá tác động của việc kết hợp hai phương pháp augmentation.
+
+Kết quả AP50 trên ảnh thật đạt 65.3, tăng 4.1 điểm so với thu3. Riêng AP50 của lớp person tăng từ 57.2 lên 63.2. Tuy nhiên, Recall giảm từ 55.9 xuống 53.1, cho thấy việc cải thiện AP50 không đồng nghĩa với việc mọi chỉ số đều tăng.
+
+Tôi kiểm tra thêm `results/thu4_batch.jpg` và `results/thu4_misses.jpg` để quan sát dữ liệu sau biến đổi và các trường hợp mô hình còn bỏ sót. Theo cấu hình của lab, Mosaic được tắt ở giai đoạn cuối thông qua `close_mosaic`. Kết quả thu4 cho thấy augmentation có thể cải thiện hiệu quả nhận diện, nhưng cần đánh giá đồng thời nhiều chỉ số thay vì chỉ dựa vào AP50.
+
+## 4. Tổng hợp kết quả và kết luận
+
+| Thử nghiệm | Real | Synthetic | Offline copies | Iterations | imgsz | freeze | AP50 thật | AP50 car | AP50 person | Recall | Precision | AP50 synth |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `real_only` | 30 | 0 | 0 | 400 | 480 | 10 | 51.3 | 59.9 | 42.7 | 54.5 | 74.3 | 83.5 |
+| `synth_only` | 0 | 448 | 0 | 400 | 480 | 10 | 33.5 | 37.3 | 29.6 | 24.5 | 83.3 | 95.5 |
+| `thu1` | 30 | 200 | 0 | 400 | 480 | 10 | 66.9 | 70.1 | 63.8 | 55.2 | 77.5 | 100.0 |
+| `thu4` | 30 | 100 | 0 | 400 | 480 | 10 | 65.3 | 67.5 | 63.2 | 53.1 | 74.5 | 100.0 |
+| `thu3` | 30 | 100 | 0 | 400 | 480 | 10 | 61.2 | 65.3 | 57.2 | 55.9 | 76.9 | 99.8 |
+| `thu2` | 30 | 100 | 0 | 400 | 480 | 10 | 61.0 | 65.6 | 56.4 | 53.8 | 73.3 | 100.0 |
+
+Trong các cấu hình đã thực hiện, `thu1` đạt kết quả tốt nhất với AP50 trên ảnh thật là 66.9, cao hơn baseline `real_only` 15.6 điểm. Thu4 cũng cho kết quả khá tốt với AP50 65.3, cho thấy việc kết hợp Horizontal Flip và Mosaic có tiềm năng cải thiện hiệu quả mô hình ngay cả khi sử dụng ít ảnh synthetic hơn.
+
+Từ các thử nghiệm, tôi nhận thấy việc kết hợp dữ liệu thật và dữ liệu mô phỏng mang lại kết quả tốt hơn so với chỉ sử dụng dữ liệu synthetic trong bài toán này. Tuy nhiên, không phải cứ bổ sung augmentation là tất cả chỉ số đều tăng. Thu3 cải thiện Recall nhưng AP50 chỉ tăng nhẹ, trong khi thu4 cải thiện AP50 nhưng Recall giảm. Vì vậy, việc lựa chọn cấu hình cần căn cứ vào mục tiêu đánh giá và nhiều chỉ số khác nhau.
+
+Cuối cùng, kết quả hiện tại vẫn có giới hạn do tập `test_real` chỉ gồm 24 ảnh. Đây là cơ sở để so sánh các cấu hình trong phạm vi bài thực hành, chưa đủ để khẳng định mô hình hoạt động ổn định trong mọi điều kiện giao thông thực tế. Cần đánh giá thêm trên tập dữ liệu thực tế độc lập và đa dạng hơn trước khi đưa ra kết luận về khả năng triển khai.
